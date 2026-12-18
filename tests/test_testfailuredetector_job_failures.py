@@ -152,6 +152,17 @@ def test_an_unrecognized_failure_keeps_its_issue_when_its_output_changes():
     assert issue_renderer.job_fingerprint_for(first) == issue_renderer.job_fingerprint_for(second)
 
 
+@pytest.mark.parametrize("log", ["##[group]Run ./runtest\nboom\n",
+                                 "##[error]The runner has received a shutdown signal.\n"])
+def test_steps_that_differ_only_in_a_version_are_two_issues(log):
+    """Daily's test-ubuntu-jemalloc has one step per Redis OSS version; a version is not a volatile number."""
+    def failure(version):
+        step = f"backward compatibility tests with OSS Redis {version}"
+        return _find([_job(1, "test-ubuntu-jemalloc", step=step)], {1: log})[1][0]
+
+    assert issue_renderer.job_fingerprint_for(failure("6.2")) != issue_renderer.job_fingerprint_for(failure("7.0"))
+
+
 def test_a_job_whose_cause_is_recognized_is_not_also_filed_by_job_and_step():
     log = "##[group]Run ./runtest\n[exception]: Executing test client: boom\n##[error]Process completed with exit code 1.\n"
     _tests, (failure,) = _find([_job(1, "test-ubuntu-jemalloc")], {1: log})

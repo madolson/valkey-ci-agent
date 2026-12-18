@@ -167,13 +167,20 @@ class JobFailure:
     # The failed step's last lines, for a failure with no recognized cause.
     # Not part of its identity: they hold timestamps, ports and pids.
     excerpt: tuple[str, ...] = ()
+    # Identified by its job and step rather than by its cause.
+    per_job: bool = False
 
     def identity(self) -> tuple[tuple[str, ...], tuple[str, ...]]:
         """The (namespace, shapes) that make two failures the same one: their cause.
 
         Neither the job nor the step is part of it, so one cause failing in
-        several jobs, under differently named steps, is one failure.
+        several jobs, under differently named steps, is one failure. A failure
+        identified by its job and step has them in the namespace, which is not
+        normalized: as a shape, "Redis OSS 6.2" and "Redis OSS 7.0" steps
+        would be the same.
         """
+        if self.per_job:
+            return ("job", self.job, self.step), ()
         return ("cause",), self.summary
 
 
@@ -184,6 +191,7 @@ class _LogFinding:
     status: str
     data: str
     error: str = ""
+    per_job: bool = False
 
 
 def normalize_job_name(name: str) -> str:
@@ -241,12 +249,12 @@ def find_unrecorded_failures(
             elif unread is not None:
                 unread.append(name)
             continue
-        causes: dict[str, None] = {}  # ordered, without repeats
+        causes: dict[str, bool] = {}  # ordered, without repeats; whether identified by job and step
         for finding in summary:
             status, data = finding.status, finding.data
             test = test_in_file(data)
             if test is None or status == "exception" or _LEAK_CHECK_RE.match(data):
-                causes[f"[{status}]: {data}"] = None
+                causes[f"[{status}]: {data}"] = finding.per_job
                 continue
             failure = tests.setdefault(test, UniqueFailure(
                 test_name=test[0],
@@ -267,14 +275,14 @@ def find_unrecorded_failures(
                 if unexplained is not None:
                     unexplained.append(f"{name} ({step or 'no failed step'}): {unfiled.name}")
                 continue
-            causes[f"[err]: {name} failed in step {step}" if step else f"[err]: {name} failed"] = None
+            causes[f"[err]: {name} failed in step {step}" if step else f"[err]: {name} failed"] = True
             excerpt = _excerpt(step_lines)
         else:
             excerpt = ()
         # One failure per cause: a job that printed two causes is in two
         # issues, so each cause keeps its issue when it later fails alone.
-        for cause in causes:
-            found = JobFailure(job=name, url=url, step=step, summary=(cause,), excerpt=excerpt)
+        for cause, per_job in causes.items():
+            found = JobFailure(job=name, url=url, step=step, summary=(cause,), excerpt=excerpt, per_job=per_job)
             namespace, shapes = found.identity()
             same = job_failures.setdefault(compute_fingerprint(namespace=namespace, shapes=shapes), found)
             if not any(ref.job == name for ref in same.jobs):
@@ -350,7 +358,7 @@ def _failure_summary(
         elif _RUNNER_SHUTDOWN_RE.match(line):
             name, step = str(getattr(job, "name", "") or ""), _failed_step(job)
             lines.append(_LogFinding("err", f"Runner shut down during step {step} of {name}" if step
-                                     else f"Runner shut down during {name}"))
+                                     else f"Runner shut down during {name}", per_job=True))
     # The worker's report and the re-raise of the same error are one failure,
     # and the report names the command.
     return [
