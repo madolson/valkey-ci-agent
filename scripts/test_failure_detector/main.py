@@ -83,13 +83,14 @@ def _build_job_summary(
         lines.extend(f"- `{_one_line(name)}`" for name in unread_logs)
         lines.append("")
     if unexplained:
-        # Nothing these jobs printed identifies what failed, so no issue is
-        # filed for them; they are listed so the failure is still seen.
+        # These failed in a way that is not the repository's to fix
+        # (job_failures.UNFILED_FAILURES), so no issue is filed for them; they
+        # are listed so the failure is still seen.
         lines.extend([
             "### Failed jobs with no recorded cause (not filed)",
             "",
-            f"{len(unexplained)} failed job(s) printed no test failure, exception, or "
-            "valgrind or sanitizer report, or failed C unit test (a build break, a crash, an outage):",
+            f"{len(unexplained)} failed job(s) printed no cause and failed in a setup step or "
+            "on an outage the detector does not file:",
             "",
         ])
         lines.extend(f"- `{_one_line(name)}`" for name in unexplained)

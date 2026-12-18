@@ -113,14 +113,103 @@ def test_an_expired_job_log_is_distinguished_from_a_transient_read_failure():
     assert (tests, jobs, unread, expired) == ([], [], [], ["test-freebsd"])
 
 
-def test_a_failure_that_printed_no_cause_is_reported_not_filed():
+def test_a_failure_in_a_format_nobody_recognizes_is_filed_by_its_job_and_step():
+    """The output after the error (cleanup, here) is not what the issue shows."""
+    log = (
+        "2026-12-10T00:12:45.1Z ##[group]Run make SERVER_CFLAGS='-Werror'\n"
+        "2026-12-10T00:12:45.2Z ##[endgroup]\n"
+        "2026-12-10T00:12:46.1Z    CC server.o\n"
+        "2026-12-10T00:12:47.1Z quantum.c:12: flux capacitor misaligned\n"
+        "2026-12-10T00:12:47.2Z !!! build gave up\n"
+        "2026-12-10T00:12:47.3Z cleaning up 4321\n"
+        "2026-12-10T00:12:47.4Z ##[error]Process completed with exit code 2.\n"
+        "2026-12-10T00:12:47.5Z ##[group]Run actions/upload-artifact@b7c5\n"
+    )
     unexplained = []
     client = MagicMock()
-    client.download_job_log.return_value = "error: implicit declaration\n"
-    tests, jobs = find_unrecorded_failures(
+    client.download_job_log.return_value = log
+    tests, (failure,) = find_unrecorded_failures(
         client, "valkey-io/valkey", {}, jobs=[_job(1, "test-freebsd", step="make")], unexplained=unexplained,
     )
-    assert (tests, jobs, unexplained) == ([], [], ["test-freebsd (make)"])
+    assert (tests, unexplained) == ([], [])
+    assert failure.summary == ("[err]: test-freebsd failed in step make",)
+    assert failure.excerpt == ("CC server.o", "quantum.c:12: flux capacitor misaligned", "!!! build gave up")
+    assert issue_renderer.job_title_for(failure) == "[JOB-FAILURE] test-freebsd failed in step make in Daily"
+    content = issue_renderer.render_job_issue(failure, "<!-- m -->", 1)
+    assert "**Last lines of the failed step**\n\n```\nCC server.o\n" in content.body
+    assert "!!! build gave up\n```" in content.comment
+
+
+def test_an_unrecognized_failure_keeps_its_issue_when_its_output_changes():
+    """Nightly logs differ in pids and timestamps; the same broken job must update one issue."""
+    def night(pid):
+        log = f"##[group]Run ./runtest-sentinel\nProblems starting sentinel #0 (pid {pid})\n"
+        (failure,) = _find([_job(1, "test-alpine-jemalloc", step="sentinel tests")], {1: log})[1]
+        return failure
+
+    first, second = night(121027), night(9733)
+    assert first.excerpt != second.excerpt
+    assert issue_renderer.job_fingerprint_for(first) == issue_renderer.job_fingerprint_for(second)
+
+
+def test_a_job_whose_cause_is_recognized_is_not_also_filed_by_job_and_step():
+    log = "##[group]Run ./runtest\n[exception]: Executing test client: boom\n##[error]Process completed with exit code 1.\n"
+    _tests, (failure,) = _find([_job(1, "test-ubuntu-jemalloc")], {1: log})
+    assert failure.summary == ("[exception]: Executing test client: boom",)
+    assert failure.excerpt == ()
+
+
+def test_only_the_failed_step_decides_whether_and_how_a_job_is_filed():
+    """An apt retry that recovered in an earlier step is not why the tests failed, nor is a later step's output."""
+    log = (
+        "##[group]Run sudo apt-get install tcl\n"
+        "Err:1 http://azure.archive.ubuntu.com/ubuntu noble/main amd64 tcl amd64 8.6.14\n"
+        "Get:1 http://azure.archive.ubuntu.com/ubuntu noble/main amd64 tcl amd64 8.6.14\n"
+        "##[group]Run ./runtest --accurate\n"
+        "Problems starting server #0\n"
+        "##[error]Process completed with exit code 1.\n"
+        "##[group]Run actions/upload-artifact@b7c5\n"
+        "Error: no files were found\n"
+    )
+    _tests, (failure,) = _find([_job(1, "test-ubuntu-jemalloc")], {1: log})
+    assert failure.excerpt == ("Problems starting server #0",)
+
+
+def test_the_sentinel_start_failure_of_12_10_is_filed_with_the_error():
+    """Daily run 48437611530: runtest-sentinel aborted on an instance that would not start, and printed no summary."""
+    log = (_FIXTURES / "sentinel-start-48437611530.txt").read_text()
+    jobs = [_job(1, "test-alpine-jemalloc", step="sentinel tests"),
+            _job(2, "test-alpine-libc-malloc", step="sentinel tests")]
+    unexplained = []
+
+    tests, found = find_unrecorded_failures(
+        MagicMock(download_job_log=lambda _repo, _job_id: log), "valkey-io/valkey", {},
+        jobs=jobs, unexplained=unexplained,
+    )
+
+    assert (tests, unexplained) == ([], [])
+    assert [f.summary for f in found] == [
+        ("[err]: test-alpine-jemalloc failed in step sentinel tests",),
+        ("[err]: test-alpine-libc-malloc failed in step sentinel tests",),
+    ]
+    assert found[0].excerpt[-2:] == (
+        "WARNING: Aborting the test.",
+        ">>>>>>>> Problems starting sentinel #0: ping timeout, maybe server start failed, check sentinel_0/log.txt",
+    )
+    assert len(found[0].excerpt) == 20
+
+
+def test_an_apt_mirror_outage_is_reported_not_filed():
+    """Daily run 49938520767: s390x installs its packages inside its build and test step."""
+    log = (_FIXTURES / "s390x-apt-mirror-49938520767.txt").read_text()
+    unexplained = []
+    client = MagicMock()
+    client.download_job_log.return_value = log
+    tests, jobs = find_unrecorded_failures(
+        client, "valkey-io/valkey", {}, jobs=[_job(1, "test-s390x", step="Build and test on s390x (big endian)")],
+        unexplained=unexplained,
+    )
+    assert (tests, jobs, unexplained) == ([], [], ["test-s390x (Build and test on s390x (big endian)): package mirror"])
 
 
 def test_successful_and_ignored_jobs_are_skipped():
@@ -228,7 +317,7 @@ def test_an_exception_is_one_failure_across_jobs_and_differently_named_steps():
     assert tests == []
     assert failure.summary == ("[exception]: Executing test client: ERR value is out of range.",)
     assert [ref.job for ref in failure.jobs] == ["test-ubuntu-32bit", "test-alpine-32bit"]
-    assert unexplained == ["test-freebsd (test)"]
+    assert unexplained == ["test-freebsd (test): package mirror"]
 
 
 def test_each_cause_a_job_prints_is_its_own_failure():
@@ -514,17 +603,19 @@ def test_a_sanitizer_report_is_identified_by_its_error_not_the_server_log():
     )
 
 
-def test_a_unit_test_job_that_names_no_failed_test_is_reported_not_filed():
+def test_a_unit_test_job_that_names_no_failed_test_is_filed_by_its_job_and_step():
     """With no ``[  FAILED  ] Suite.Test (N ms)`` line (the binary crashed, or would
-    not build), nothing names the cause well enough to file it."""
+    not build), the job and step are all that identify it."""
     unexplained = []
     client = MagicMock()
     client.download_job_log.return_value = "make[1]: *** [Makefile:12: test-unit] Segmentation fault\n"
-    _tests, jobs = find_unrecorded_failures(
+    _tests, (failure,) = find_unrecorded_failures(
         client, "valkey-io/valkey", {}, jobs=[_job(1, "test-ubuntu-jemalloc", step="unittest")],
         unexplained=unexplained,
     )
-    assert jobs == [] and unexplained == ["test-ubuntu-jemalloc (unittest)"]
+    assert unexplained == []
+    assert failure.summary == ("[err]: test-ubuntu-jemalloc failed in step unittest",)
+    assert failure.excerpt == ("make[1]: *** [Makefile:12: test-unit] Segmentation fault",)
 
 
 @pytest.mark.parametrize("step", ["Install EPEL", "Set up job", "Run actions/checkout@de0f", "Upload test failures",
