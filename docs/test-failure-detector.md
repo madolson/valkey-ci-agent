@@ -42,13 +42,20 @@ and at any `[exception]:` line.
 - A job whose runner shut down, which GitHub reports in the log, gets an issue
   named after the job and the step it was in, such as
   `[JOB-FAILURE] Runner shut down during step unittest of <job> in Daily`.
-- A job that failed without saying why, such as a broken build, a crash, or a
-  package mirror being down, isn't filed, because there is nothing to tell one
-  such failure from another. The run summary lists it instead.
+- A job that failed in any other way, such as a broken build, a crash, or an
+  error the detector has never seen, gets an issue named after the job and its
+  failed step, such as
+  `[JOB-FAILURE] test-alpine-jemalloc failed in step sentinel tests in Daily`.
+  Nothing in the log says what failed, so the issue shows the lines of the
+  failed step up to its last error instead. The job and step stay the same
+  from night to night, so the same broken job keeps updating one issue.
 
 Jobs that only report on other jobs are skipped, using the
-`ci_followup_ignored_jobs` list in [`repos.yml`](registry.md), and so are
-failures in setup steps. If the detector can't read a failed job's log, it
+`ci_followup_ignored_jobs` list in [`repos.yml`](registry.md). A job that
+printed no cause is not filed when it failed in a way that isn't the
+repository's to fix: in a setup step, or because apt or FreeBSD's pkg couldn't
+reach a package mirror. `UNFILED_FAILURES` in `job_failures.py` lists these,
+each with its reason, and the run summary names the jobs it held back. If the detector can't read a failed job's log, it
 lists the job under "Unread job logs" in its summary and marks the run as
 failed. If it can't read `repos.yml`, it files nothing at all and fails,
 because it would no longer know which jobs to ignore.

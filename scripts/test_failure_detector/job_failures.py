@@ -17,12 +17,14 @@ job.
 One cause is one job-level failure, however many jobs and steps it fails:
 failures are the same when they print the same cause. The exception is a job
 whose runner shut down, which GitHub reports in the log: its cause is the job
-and step it shut down in. A failed job that printed no cause at all (a unit
-test, a build break, a crash, a package mirror) is not filed: nothing
-identifies what failed, and grouping such jobs by step or job would merge
-unrelated causes or file an issue per job. Those
-jobs are reported to the caller (``unexplained``) instead. One in a setup step
-(installing packages, checking out, uploading results) is not reported at all.
+and step it shut down in. A failed job that printed no cause this module
+recognizes (a build break, a crash, a log format nobody has taught it yet) is
+a job-level failure too, identified the same way, by the job and its failed
+step, so the same broken job is one issue however its log changes from night
+to night. It carries the last lines of the failed step, which are what says
+why. Failures that are not the repository's to fix are in
+``UNFILED_FAILURES``, and are reported to the caller (``unexplained``) rather
+than filed.
 """
 
 from __future__ import annotations
@@ -96,11 +98,56 @@ _RUNNER_SHUTDOWN_RE = re.compile(r"^##\[error\]The runner has received a shutdow
 # leaves it out too, so it is a job-level failure: as a test it would get a
 # new issue for every pid.
 _LEAK_CHECK_RE = re.compile(r"^Check for memory leaks\b")
-# Steps that prepare the runner rather than build or test the repository.
-_SETUP_STEP_RE = re.compile(
-    r"^(?:set up job|initialize containers|complete job|stop containers|run actions/|post )"
-    r"|\b(?:install|checkout|cache|upload|prep|testprep|libbacktrace)\b",
+# A job that printed no cause is filed with the lines of its failed step that
+# end at the last one that looks like an error. The step's output ends at
+# GitHub's exit code annotation, and cleanup usually follows the error
+# (runtest-sentinel waits on every instance it kills), so its plain tail would
+# hide it.
+_STEP_START_RE = re.compile(r"^##\[group\]Run ")
+_STEP_END_RE = re.compile(r"^##\[error\]Process completed with exit code \d+")
+_ERROR_LINE_RE = re.compile(
+    r"\b(?:error|fail(?:ed|ure)?|fatal|abort(?:ed|ing)?|panic|problems?|exception|timeout|timed out"
+    r"|segmentation fault|core dumped|terminated|assert(?:ion)?)\b|^(?:>>>|\*\*\*|!!!)",
     re.IGNORECASE,
+)
+_EXCERPT_LINES = 20
+_EXCERPT_LINE_CHARS = 300
+
+
+@dataclass(frozen=True)
+class UnfiledFailure:
+    """A failure with no recognized cause that is not filed, and why.
+
+    It matches when its ``step`` pattern matches the failed step's name, or its
+    ``log`` pattern matches a line of the failed step.
+    """
+
+    name: str
+    reason: str
+    step: re.Pattern[str] | None = None
+    log: re.Pattern[str] | None = None
+
+
+UNFILED_FAILURES = (
+    UnfiledFailure(
+        "setup step",
+        "The step prepares the runner rather than building or testing the repository.",
+        step=re.compile(
+            r"^(?:set up job|initialize containers|complete job|stop containers|run actions/|post )"
+            r"|\b(?:install|checkout|cache|upload|prep|testprep|libbacktrace)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    UnfiledFailure(
+        "package mirror",
+        "apt could not fetch from a distribution mirror (exit code 100), as on test-s390x.",
+        log=re.compile(r"^(?:E: Failed to fetch |E: Unable to fetch some archives|Err:\d+ https?://)"),
+    ),
+    UnfiledFailure(
+        "package mirror",
+        "FreeBSD's pkg could not update its catalogue from a package mirror.",
+        log=re.compile(r"^Error updating repositories!"),
+    ),
 )
 
 
@@ -117,13 +164,23 @@ class JobFailure:
     step: str = ""
     summary: tuple[str, ...] = ()
     jobs: list[JobReference] = field(default_factory=list)
+    # The failed step's last lines, for a failure with no recognized cause.
+    # Not part of its identity: they hold timestamps, ports and pids.
+    excerpt: tuple[str, ...] = ()
+    # Identified by its job and step rather than by its cause.
+    per_job: bool = False
 
     def identity(self) -> tuple[tuple[str, ...], tuple[str, ...]]:
         """The (namespace, shapes) that make two failures the same one: their cause.
 
         Neither the job nor the step is part of it, so one cause failing in
-        several jobs, under differently named steps, is one failure.
+        several jobs, under differently named steps, is one failure. A failure
+        identified by its job and step has them in the namespace, which is not
+        normalized: as a shape, "Redis OSS 6.2" and "Redis OSS 7.0" steps
+        would be the same.
         """
+        if self.per_job:
+            return ("job", self.job, self.step), ()
         return ("cause",), self.summary
 
 
@@ -134,6 +191,7 @@ class _LogFinding:
     status: str
     data: str
     error: str = ""
+    per_job: bool = False
 
 
 def normalize_job_name(name: str) -> str:
@@ -162,7 +220,8 @@ def find_unrecorded_failures(
     is left out: nothing is known about how it failed, so filing it would
     make an issue of the download error. Its name is appended to ``unread``,
     so the caller can report the inspection as incomplete. A failed job that
-    printed no cause is appended to ``unexplained`` as ``<job> (<step>)``.
+    printed no cause and matches ``UNFILED_FAILURES`` is appended to
+    ``unexplained`` as ``<job> (<step>): <name>``.
 
     ``jobs`` is one exact-attempt snapshot from
     :func:`scripts.common.workflow_jobs.jobs_for_run_attempt`, so every view of
@@ -183,19 +242,19 @@ def find_unrecorded_failures(
         if job_is_ignored(name, patterns):
             continue
         url = str(getattr(job, "html_url", "") or "")
-        summary, log_expired = _failure_summary(artifact_client, repo_full_name, job)
+        summary, log_expired, step_lines = _failure_summary(artifact_client, repo_full_name, job)
         if summary is None:
             if log_expired and expired is not None:
                 expired.append(name)
             elif unread is not None:
                 unread.append(name)
             continue
-        causes: dict[str, None] = {}  # ordered, without repeats
+        causes: dict[str, bool] = {}  # ordered, without repeats; whether identified by job and step
         for finding in summary:
             status, data = finding.status, finding.data
             test = test_in_file(data)
             if test is None or status == "exception" or _LEAK_CHECK_RE.match(data):
-                causes[f"[{status}]: {data}"] = None
+                causes[f"[{status}]: {data}"] = finding.per_job
                 continue
             failure = tests.setdefault(test, UniqueFailure(
                 test_name=test[0],
@@ -209,15 +268,21 @@ def find_unrecorded_failures(
             continue
         step = _failed_step(job)
         if not causes:
-            if _SETUP_STEP_RE.search(step):
-                logger.info("Not reporting %s: it failed in setup step %r without a summary", name, step)
-            elif unexplained is not None:
-                unexplained.append(f"{name} ({step or 'no failed step'})")
-            continue
+            unfiled = next((u for u in UNFILED_FAILURES if (u.step and u.step.search(step))
+                            or (u.log and any(map(u.log.match, step_lines)))), None)
+            if unfiled is not None:
+                logger.info("Not filing %s: it failed in step %r with no cause (%s)", name, step, unfiled.name)
+                if unexplained is not None:
+                    unexplained.append(f"{name} ({step or 'no failed step'}): {unfiled.name}")
+                continue
+            causes[f"[err]: {name} failed in step {step}" if step else f"[err]: {name} failed"] = True
+            excerpt = _excerpt(step_lines)
+        else:
+            excerpt = ()
         # One failure per cause: a job that printed two causes is in two
         # issues, so each cause keeps its issue when it later fails alone.
-        for cause in causes:
-            found = JobFailure(job=name, url=url, step=step, summary=(cause,))
+        for cause, per_job in causes.items():
+            found = JobFailure(job=name, url=url, step=step, summary=(cause,), excerpt=excerpt, per_job=per_job)
             namespace, shapes = found.identity()
             same = job_failures.setdefault(compute_fingerprint(namespace=namespace, shapes=shapes), found)
             if not any(ref.job == name for ref in same.jobs):
@@ -246,17 +311,17 @@ def _failure_summary(
     artifact_client: ArtifactClient,
     repo_full_name: str,
     job: Any,
-) -> tuple[list[_LogFinding] | None, bool]:
-    """The job-log summary and whether an unavailable log has expired."""
+) -> tuple[list[_LogFinding] | None, bool, list[str]]:
+    """The job-log summary, whether an unavailable log has expired, and the failed step's lines."""
     try:
         log = artifact_client.download_job_log(repo_full_name, int(job.id))
     except Exception as exc:  # noqa: BLE001 - reported to the caller as an unread log
         logger.warning("Could not download the log of job %s: %s", getattr(job, "id", "?"), exc)
-        return None, False
+        return None, False, []
     if not log.strip():
         # The download answers an expired log with nothing; a real log is never empty.
         logger.warning("The log of job %s is gone (expired)", getattr(job, "id", "?"))
-        return None, True
+        return None, True, []
     plain = [strip_log_prefix(raw) for raw in log.splitlines()]
     lines: list[_LogFinding] = []
     named_reply_schema_errors: set[str] = set()
@@ -293,13 +358,38 @@ def _failure_summary(
         elif _RUNNER_SHUTDOWN_RE.match(line):
             name, step = str(getattr(job, "name", "") or ""), _failed_step(job)
             lines.append(_LogFinding("err", f"Runner shut down during step {step} of {name}" if step
-                                     else f"Runner shut down during {name}"))
+                                     else f"Runner shut down during {name}", per_job=True))
     # The worker's report and the re-raise of the same error are one failure,
     # and the report names the command.
     return [
         finding for index, finding in enumerate(lines)
         if bare_reply_schema_errors.get(index) not in named_reply_schema_errors
-    ], False
+    ], False, _failed_step_lines(plain)
+
+
+def _failed_step_lines(plain: list[str]) -> list[str]:
+    """The output of the step that failed, through GitHub's annotation that it did.
+
+    The step is the first to end with an exit code, or with any error
+    annotation when it was cancelled or timed out, and starts at its ``Run``
+    group. A log without either is returned whole.
+    """
+    end = next((i for i, line in enumerate(plain) if _STEP_END_RE.match(line)), None)
+    if end is None:
+        end = next((i for i, line in enumerate(plain) if line.startswith("##[error]")), len(plain) - 1)
+    start = next((i for i in range(end, -1, -1) if _STEP_START_RE.match(plain[i])), 0)
+    return plain[start:end + 1]
+
+
+def _excerpt(step_lines: list[str]) -> tuple[str, ...]:
+    """The lines a failed step printed through its last error, or its last lines when none looks like one.
+
+    GitHub's own annotations are left out: the exit code says nothing the
+    failed step does not.
+    """
+    lines = [line for line in step_lines if line.strip() and not line.startswith("##[")]
+    end = next((i for i in range(len(lines) - 1, -1, -1) if _ERROR_LINE_RE.search(lines[i])), len(lines) - 1)
+    return tuple(line[:_EXCERPT_LINE_CHARS] for line in lines[max(0, end + 1 - _EXCERPT_LINES):end + 1])
 
 
 def _gtest_cause(test: str, before: list[str]) -> str:
