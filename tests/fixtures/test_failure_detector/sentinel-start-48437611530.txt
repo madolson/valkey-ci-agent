@@ -1,0 +1,272 @@
+2026-12-10T00:39:04.4607427Z ##[group]Run ./runtest-sentinel --failures-output test-failures/sentinel.json 
+2026-12-10T00:39:04.4607745Z [36;1m./runtest-sentinel --failures-output test-failures/sentinel.json [0m
+2026-12-10T00:39:04.4608052Z shell: sh -e {0}
+2026-12-10T00:39:04.4608168Z ##[endgroup]
+2026-12-10T00:39:04.5616589Z Starting sentinel #0 at port 20000
+2026-12-10T00:39:04.6330111Z Starting sentinel #1 at port 20001
+2026-12-10T00:39:04.7042357Z Starting sentinel #2 at port 20002
+2026-12-10T00:39:04.7754420Z Starting sentinel #3 at port 20003
+2026-12-10T00:39:04.8467161Z Starting sentinel #4 at port 20004
+2026-12-10T00:39:04.9179520Z Starting valkey #0 at port 30000
+2026-12-10T00:39:04.9891440Z Starting valkey #1 at port 30001
+2026-12-10T00:39:05.0613196Z Starting valkey #2 at port 30002
+2026-12-10T00:39:05.1326029Z Starting valkey #3 at port 30003
+2026-12-10T00:39:05.2037357Z Starting valkey #4 at port 30004
+2026-12-10T00:39:05.2143008Z Testing unit: 00-base.tcl
+2026-12-10T00:39:05.2257021Z 00:39:05> (start-init) Flush config and compare rewrite config file lines: OK
+2026-12-10T00:39:05.2258252Z Initializing test setup for cluster: primary mymaster with 5 instances
+2026-12-10T00:39:05.2260181Z 00:39:05> (init) Restart killed instances: OK
+2026-12-10T00:39:05.2263656Z 00:39:05> (init) Remove old primary entry from sentinels: OK
+2026-12-10T00:39:05.2781306Z 00:39:05> (init) Create a primary-replicas cluster of 5 instances: Successfully created a primary-replica cluster of 5 instances with primary ID 0
+2026-12-10T00:39:05.2781870Z OK
+2026-12-10T00:39:05.3073890Z 00:39:05> (init) Sentinels can start monitoring a primary: OK
+2026-12-10T00:39:05.3078831Z 00:39:05> (init) Sentinels can talk with the primary: OK
+2026-12-10T00:39:07.4234187Z 00:39:05> (init) Sentinels are able to auto-discover other sentinels: OK
+2026-12-10T00:39:07.4242304Z 00:39:07> (init) Sentinels are able to auto-discover replicas: OK
+2026-12-10T00:39:07.4294562Z 00:39:07> Sentinel command flag infrastructure works correctly: OK
+2026-12-10T00:39:07.4296964Z 00:39:07> SENTINEL HELP output the sentinel subcommand help: OK
+2026-12-10T00:39:07.4299054Z 00:39:07> SENTINEL MYID return the sentinel instance ID: OK
+2026-12-10T00:39:07.4301399Z 00:39:07> SENTINEL INFO CACHE returns the cached info: OK
+2026-12-10T00:39:07.4302339Z 00:39:07> SENTINEL PENDING-SCRIPTS returns the information about pending scripts: OK
+2026-12-10T00:39:07.4307740Z 00:39:07> SENTINEL PRIMARIES returns a list of monitored primaries: OK
+2026-12-10T00:39:07.4315744Z 00:39:07> SENTINEL GET-PRIMARY-ADDR-BY-NAME returns null for an unknown primary: OK
+2026-12-10T00:39:07.4319437Z 00:39:07> SENTINEL SENTINELS returns a list of sentinel instances: OK
+2026-12-10T00:39:07.4324245Z 00:39:07> SENTINEL SLAVES returns a list of the monitored replicas: OK
+2026-12-10T00:39:07.4326150Z 00:39:07> SENTINEL SIMULATE-FAILURE HELP list supported flags: OK
+2026-12-10T00:39:07.4328390Z 00:39:07> SENTINEL SIMULATE-FAILURE command metadata: OK
+2026-12-10T00:39:07.4349114Z 00:39:07> SENTINEL SIMULATE-FAILURE valkey-cli hint: OK
+2026-12-10T00:39:11.7780534Z 00:39:07> Basic failover works if the primary is down: OK
+2026-12-10T00:39:11.7782548Z 00:39:11> New primary 127.0.0.1:30004 role matches: OK
+2026-12-10T00:39:11.7791886Z 00:39:11> All the other slaves now point to the new primary: OK
+2026-12-10T00:39:22.4210713Z 00:39:11> The old primary eventually gets reconfigured as a slave: OK
+2026-12-10T00:39:48.1012429Z 00:39:22> Stale primary-down reports do not trigger another failover: OK
+2026-12-10T00:39:48.2476122Z 00:39:48> ODOWN is not possible without N (quorum) Sentinels reports: OK
+2026-12-10T00:39:50.0261594Z 00:39:48> Failover is not possible without majority agreement: Waiting for process 121346 to exit...
+2026-12-10T00:39:50.5820941Z OK
+2026-12-10T00:39:54.8583284Z 00:39:50> Failover works if we configure for absolute agreement: OK
+2026-12-10T00:39:54.8586042Z 00:39:54> New primary 127.0.0.1:30002 role matches: OK
+2026-12-10T00:39:54.8591422Z 00:39:54> SENTINEL RESET can reset the primary: OK
+2026-12-10T00:39:54.8609310Z 00:39:54> SENTINEL IS-PRIMARY-DOWN-BY-ADDR checks if the primary is down: OK
+2026-12-10T00:39:54.8615119Z Testing unit: 01-conf-update.tcl
+2026-12-10T00:39:54.8617977Z Initializing test setup for cluster: primary mymaster with 5 instances
+2026-12-10T00:39:54.8619476Z 00:39:54> (init) Restart killed instances: OK
+2026-12-10T00:39:54.8667731Z 00:39:54> (init) Remove old primary entry from sentinels: OK
+2026-12-10T00:39:54.9185881Z 00:39:54> (init) Create a primary-replicas cluster of 5 instances: Successfully created a primary-replica cluster of 5 instances with primary ID 0
+2026-12-10T00:39:54.9186399Z OK
+2026-12-10T00:39:54.9493159Z 00:39:54> (init) Sentinels can start monitoring a primary: OK
+2026-12-10T00:39:54.9497043Z 00:39:54> (init) Sentinels can talk with the primary: OK
+2026-12-10T00:39:57.0649608Z 00:39:54> (init) Sentinels are able to auto-discover other sentinels: OK
+2026-12-10T00:39:57.0657237Z 00:39:57> (init) Sentinels are able to auto-discover replicas: OK
+2026-12-10T00:40:01.2656709Z 00:39:57> We can failover with Sentinel 1 crashed: OK
+2026-12-10T00:40:01.4267047Z 00:40:01> After Sentinel 1 is restarted, its config gets updated: OK
+2026-12-10T00:40:01.4271566Z 00:40:01> New primary 127.0.0.1:30004 role matches: OK
+2026-12-10T00:40:01.4313082Z 00:40:01> Update log level: OK
+2026-12-10T00:40:01.4317893Z Testing unit: 02-replicas-reconf.tcl
+2026-12-10T00:40:01.4320475Z Initializing test setup for cluster: primary mymaster with 5 instances
+2026-12-10T00:40:01.4321589Z 00:40:01> (init) Restart killed instances: OK
+2026-12-10T00:40:01.4370907Z 00:40:01> (init) Remove old primary entry from sentinels: OK
+2026-12-10T00:40:01.4896296Z 00:40:01> (init) Create a primary-replicas cluster of 5 instances: Successfully created a primary-replica cluster of 5 instances with primary ID 0
+2026-12-10T00:40:01.4896828Z OK
+2026-12-10T00:40:01.5184172Z 00:40:01> (init) Sentinels can start monitoring a primary: OK
+2026-12-10T00:40:01.5187556Z 00:40:01> (init) Sentinels can talk with the primary: OK
+2026-12-10T00:40:03.5839515Z 00:40:01> (init) Sentinels are able to auto-discover other sentinels: OK
+2026-12-10T00:40:03.5847296Z 00:40:03> (init) Sentinels are able to auto-discover replicas: OK
+2026-12-10T00:40:03.5860739Z 00:40:03> Check that slaves replicate from current primary: OK
+2026-12-10T00:40:07.8390015Z 00:40:03> Crash the primary and force a failover: OK
+2026-12-10T00:40:18.4072130Z 00:40:07> Check that slaves replicate from current primary: OK
+2026-12-10T00:40:18.4767986Z 00:40:18> Kill a slave instance: OK
+2026-12-10T00:40:22.4822662Z 00:40:18> Crash the primary and force a failover: OK
+2026-12-10T00:40:23.4916618Z 00:40:22> Check that slaves replicate from current primary: OK
+2026-12-10T00:40:23.4925130Z 00:40:23> Wait for failover to end: OK
+2026-12-10T00:40:23.5533797Z 00:40:23> Restart killed slave and test replication of slaves again...: OK
+2026-12-10T00:40:34.0703034Z 00:40:23> Check that slaves replicate from current primary: OK
+2026-12-10T00:40:34.0708618Z Testing unit: 03-runtime-reconf.tcl
+2026-12-10T00:40:34.0712016Z Initializing test setup for cluster: primary mymaster with 5 instances
+2026-12-10T00:40:34.0714131Z 00:40:34> (init) Restart killed instances: OK
+2026-12-10T00:40:34.0768180Z 00:40:34> (init) Remove old primary entry from sentinels: OK
+2026-12-10T00:40:34.1283433Z 00:40:34> (init) Create a primary-replicas cluster of 5 instances: Successfully created a primary-replica cluster of 5 instances with primary ID 0
+2026-12-10T00:40:34.1283811Z OK
+2026-12-10T00:40:34.1584056Z 00:40:34> (init) Sentinels can start monitoring a primary: OK
+2026-12-10T00:40:34.1588000Z 00:40:34> (init) Sentinels can talk with the primary: OK
+2026-12-10T00:40:34.4125518Z 00:40:34> (init) Sentinels are able to auto-discover other sentinels: OK
+2026-12-10T00:40:34.4133087Z 00:40:34> (init) Sentinels are able to auto-discover replicas: OK
+2026-12-10T00:40:35.5414023Z 00:40:34> Sentinels (re)connection following SENTINEL SET myprimary auth-pass: OK
+2026-12-10T00:40:38.2883447Z 00:40:35> Sentinels (re)connection following primary ACL change: OK
+2026-12-10T00:40:38.2919062Z 00:40:38> Set parameters in normal case: OK
+2026-12-10T00:40:38.2923832Z 00:40:38> Set parameters in normal case with bad format: OK
+2026-12-10T00:40:38.2930597Z 00:40:38> Sentinel Set with other error situations: OK
+2026-12-10T00:40:38.2935136Z 00:40:38> SENTINEL SET rejects values containing control characters: OK
+2026-12-10T00:40:38.2938186Z 00:40:38> SENTINEL MONITOR rejects values containing control characters: OK
+2026-12-10T00:40:38.2941423Z 00:40:38> SENTINEL CONFIG SET rejects values containing control characters: OK
+2026-12-10T00:40:38.3087939Z 00:40:38> Config rewrite escapes special characters via sdscatrepr: OK
+2026-12-10T00:40:38.3092465Z Testing unit: 04-replica-selection.tcl
+2026-12-10T00:40:38.3095545Z Initializing test setup for cluster: primary mymaster with 5 instances
+2026-12-10T00:40:38.3097042Z 00:40:38> (init) Restart killed instances: OK
+2026-12-10T00:40:38.3157289Z 00:40:38> (init) Remove old primary entry from sentinels: OK
+2026-12-10T00:40:38.3163523Z 00:40:38> (init) Create a primary-replicas cluster of 5 instances: Successfully created a primary-replica cluster of 5 instances with primary ID 0
+2026-12-10T00:40:38.3164084Z OK
+2026-12-10T00:40:38.3486609Z 00:40:38> (init) Sentinels can start monitoring a primary: OK
+2026-12-10T00:40:38.3498415Z 00:40:38> (init) Sentinels can talk with the primary: OK
+2026-12-10T00:40:40.4149921Z 00:40:38> (init) Sentinels are able to auto-discover other sentinels: OK
+2026-12-10T00:40:40.4157380Z 00:40:40> (init) Sentinels are able to auto-discover replicas: OK
+2026-12-10T00:40:40.4776886Z Starting valkey #5 at port 30005
+2026-12-10T00:40:40.5490270Z Starting valkey #6 at port 30006
+2026-12-10T00:40:40.5592952Z Initializing test setup for cluster: primary another_primary with 2 instances
+2026-12-10T00:40:40.5593883Z 00:40:40> (init) Restart killed instances: OK
+2026-12-10T00:40:40.5597385Z 00:40:40> (init) Remove old primary entry from sentinels: OK
+2026-12-10T00:40:40.6105927Z 00:40:40> (init) Create a primary-replicas cluster of 2 instances: Successfully created a primary-replica cluster of 2 instances with primary ID 5
+2026-12-10T00:40:40.6106588Z OK
+2026-12-10T00:40:40.6381262Z 00:40:40> (init) Sentinels can start monitoring a primary: OK
+2026-12-10T00:40:40.6384772Z 00:40:40> (init) Sentinels can talk with the primary: OK
+2026-12-10T00:40:40.6415220Z 00:40:40> (init) Sentinels are able to auto-discover other sentinels: OK
+2026-12-10T00:40:40.6929059Z 00:40:40> (init) Sentinels are able to auto-discover replicas: OK
+2026-12-10T00:40:41.5467401Z 00:40:40> The second cluster works: OK
+2026-12-10T00:40:42.6458444Z Testing unit: 05-manual.tcl
+2026-12-10T00:40:42.6460615Z Initializing test setup for cluster: primary mymaster with 5 instances
+2026-12-10T00:40:42.6463334Z 00:40:42> (init) Restart killed instances: OK
+2026-12-10T00:40:42.6519778Z 00:40:42> (init) Remove old primary entry from sentinels: OK
+2026-12-10T00:40:42.6526844Z 00:40:42> (init) Create a primary-replicas cluster of 5 instances: Successfully created a primary-replica cluster of 5 instances with primary ID 0
+2026-12-10T00:40:42.6527202Z OK
+2026-12-10T00:40:42.6811617Z 00:40:42> (init) Sentinels can start monitoring a primary: OK
+2026-12-10T00:40:42.6815359Z 00:40:42> (init) Sentinels can talk with the primary: OK
+2026-12-10T00:40:44.7970445Z 00:40:42> (init) Sentinels are able to auto-discover other sentinels: OK
+2026-12-10T00:40:44.7977993Z 00:40:44> (init) Sentinels are able to auto-discover replicas: OK
+2026-12-10T00:40:46.5281601Z 00:40:44> Manual failover works: OK
+2026-12-10T00:40:46.5290157Z 00:40:46> New primary 127.0.0.1:30004 role matches: OK
+2026-12-10T00:40:46.5306572Z 00:40:46> All the other slaves now point to the new primary: OK
+2026-12-10T00:40:51.2833657Z 00:40:46> The old primary eventually gets reconfigured as a slave: OK
+2026-12-10T00:40:51.2835122Z Initializing test setup for cluster: primary mymaster with 5 instances
+2026-12-10T00:40:51.2836349Z 00:40:51> (init) Restart killed instances: OK
+2026-12-10T00:40:51.2891525Z 00:40:51> (init) Remove old primary entry from sentinels: OK
+2026-12-10T00:40:51.3406125Z 00:40:51> (init) Create a primary-replicas cluster of 5 instances: Successfully created a primary-replica cluster of 5 instances with primary ID 0
+2026-12-10T00:40:51.3406474Z OK
+2026-12-10T00:40:51.3659032Z 00:40:51> (init) Sentinels can start monitoring a primary: OK
+2026-12-10T00:40:51.3662318Z 00:40:51> (init) Sentinels can talk with the primary: OK
+2026-12-10T00:40:52.5306431Z 00:40:51> (init) Sentinels are able to auto-discover other sentinels: OK
+2026-12-10T00:40:52.5313932Z 00:40:52> (init) Sentinels are able to auto-discover replicas: OK
+2026-12-10T00:40:52.6426666Z 00:40:52> SENTINEL SIMULATE-FAILURE crash-after-election works: OK
+2026-12-10T00:40:52.6429161Z Initializing test setup for cluster: primary mymaster with 5 instances
+2026-12-10T00:40:52.6429520Z 00:40:52> (init) Restart killed instances: OK
+2026-12-10T00:40:52.6483220Z 00:40:52> (init) Remove old primary entry from sentinels: OK
+2026-12-10T00:40:52.6490546Z 00:40:52> (init) Create a primary-replicas cluster of 5 instances: Successfully created a primary-replica cluster of 5 instances with primary ID 0
+2026-12-10T00:40:52.6490895Z OK
+2026-12-10T00:40:52.6755068Z 00:40:52> (init) Sentinels can start monitoring a primary: OK
+2026-12-10T00:40:52.6769850Z 00:40:52> (init) Sentinels can talk with the primary: OK
+2026-12-10T00:40:54.7927795Z 00:40:52> (init) Sentinels are able to auto-discover other sentinels: OK
+2026-12-10T00:40:54.7936463Z 00:40:54> (init) Sentinels are able to auto-discover replicas: OK
+2026-12-10T00:40:55.9589875Z 00:40:54> SENTINEL SIMULATE-FAILURE crash-after-promotion works: OK
+2026-12-10T00:40:55.9593981Z Testing unit: 06-ckquorum.tcl
+2026-12-10T00:40:55.9596261Z Initializing test setup for cluster: primary mymaster with 5 instances
+2026-12-10T00:40:55.9598224Z 00:40:55> (init) Restart killed instances: OK
+2026-12-10T00:40:55.9652012Z 00:40:55> (init) Remove old primary entry from sentinels: OK
+2026-12-10T00:40:56.0174634Z 00:40:55> (init) Create a primary-replicas cluster of 5 instances: Successfully created a primary-replica cluster of 5 instances with primary ID 0
+2026-12-10T00:40:56.0175257Z OK
+2026-12-10T00:40:56.0506859Z 00:40:56> (init) Sentinels can start monitoring a primary: OK
+2026-12-10T00:40:56.0516152Z 00:40:56> (init) Sentinels can talk with the primary: OK
+2026-12-10T00:40:58.1670592Z 00:40:56> (init) Sentinels are able to auto-discover other sentinels: OK
+2026-12-10T00:40:58.1679642Z 00:40:58> (init) Sentinels are able to auto-discover replicas: OK
+2026-12-10T00:40:58.1683320Z 00:40:58> CKQUORUM reports OK and the right amount of Sentinels: OK
+2026-12-10T00:40:58.1702299Z 00:40:58> CKQUORUM detects quorum cannot be reached: OK
+2026-12-10T00:41:00.5982238Z 00:40:58> CKQUORUM detects failover authorization cannot be reached: OK
+2026-12-10T00:41:00.5985712Z Testing unit: 07-down-conditions.tcl
+2026-12-10T00:41:00.5988585Z Initializing test setup for cluster: primary mymaster with 5 instances
+2026-12-10T00:41:00.5989463Z 00:41:00> (init) Restart killed instances: OK
+2026-12-10T00:41:00.6048162Z 00:41:00> (init) Remove old primary entry from sentinels: OK
+2026-12-10T00:41:00.6055728Z 00:41:00> (init) Create a primary-replicas cluster of 5 instances: Successfully created a primary-replica cluster of 5 instances with primary ID 0
+2026-12-10T00:41:00.6056055Z OK
+2026-12-10T00:41:00.6408881Z 00:41:00> (init) Sentinels can start monitoring a primary: OK
+2026-12-10T00:41:00.6412473Z 00:41:00> (init) Sentinels can talk with the primary: OK
+2026-12-10T00:41:02.7566690Z 00:41:00> (init) Sentinels are able to auto-discover other sentinels: OK
+2026-12-10T00:41:02.7574473Z 00:41:02> (init) Sentinels are able to auto-discover replicas: OK
+2026-12-10T00:41:02.8208518Z 00:41:02> Crash the majority of Sentinels to prevent failovers for this unit: OK
+2026-12-10T00:41:04.9904588Z 00:41:02> SDOWN is triggered by non-responding but not crashed instance: OK
+2026-12-10T00:41:07.5728166Z 00:41:04> SDOWN is triggered by crashed instance: OK
+2026-12-10T00:41:12.7565144Z 00:41:07> SDOWN is triggered by primaries advertising as slaves: OK
+2026-12-10T00:41:22.8620398Z 00:41:12> SDOWN is triggered by misconfigured instance replying with errors: OK
+2026-12-10T00:41:25.1804528Z 00:41:22> SDOWN is triggered if we rename PING to PONG: OK
+2026-12-10T00:41:25.1808745Z Testing unit: 08-hostname-conf.tcl
+2026-12-10T00:41:25.3724742Z 00:41:25> (pre-init) Configure instances and sentinel for hostname use: sentinel/0 sentinel/1 sentinel/2 OK
+2026-12-10T00:41:25.3726898Z Initializing test setup for cluster: primary mymaster with 5 instances
+2026-12-10T00:41:25.3730166Z 00:41:25> (init) Restart killed instances: OK
+2026-12-10T00:41:25.3780171Z 00:41:25> (init) Remove old primary entry from sentinels: OK
+2026-12-10T00:41:25.4295517Z 00:41:25> (init) Create a primary-replicas cluster of 5 instances: Successfully created a primary-replica cluster of 5 instances with primary ID 0
+2026-12-10T00:41:25.4296148Z OK
+2026-12-10T00:41:25.4563890Z 00:41:25> (init) Sentinels can start monitoring a primary: OK
+2026-12-10T00:41:25.4567902Z 00:41:25> (init) Sentinels can talk with the primary: OK
+2026-12-10T00:41:27.5723054Z 00:41:25> (init) Sentinels are able to auto-discover other sentinels: OK
+2026-12-10T00:41:27.5731388Z 00:41:27> (init) Sentinels are able to auto-discover replicas: OK
+2026-12-10T00:41:27.5820245Z 00:41:27> Sentinel announces hostnames: OK
+2026-12-10T00:42:48.7894003Z 00:41:27> Sentinel config rewrite keeps hello addresses as one argument: Waiting for process 123235 to exit...
+2026-12-10T00:42:49.9080519Z Waiting for process 123235 to exit...
+2026-12-10T00:42:51.0279137Z Waiting for process 123235 to exit...
+2026-12-10T00:42:52.1455163Z Waiting for process 123235 to exit...
+2026-12-10T00:42:53.2642072Z Waiting for process 123235 to exit...
+2026-12-10T00:42:54.3826272Z Waiting for process 123235 to exit...
+2026-12-10T00:42:55.5015621Z Waiting for process 123235 to exit...
+2026-12-10T00:42:56.6188005Z Waiting for process 123235 to exit...
+2026-12-10T00:43:02.6750858Z 121524:X 10 Dec 2026 00:40:01.089 * Sentinel new configuration saved on disk
+2026-12-10T00:43:02.6751324Z 121524:X 10 Dec 2026 00:40:01.089 # +promoted-slave slave 127.0.0.1:30004 127.0.0.1 30004 @ mymaster 127.0.0.1 30000
+2026-12-10T00:43:02.6751657Z 121524:X 10 Dec 2026 00:40:01.089 # +failover-state-reconf-slaves master mymaster 127.0.0.1 30000
+2026-12-10T00:43:02.6751988Z 121524:X 10 Dec 2026 00:40:01.154 * +slave-reconf-sent slave 127.0.0.1:30001 127.0.0.1 30001 @ mymaster 127.0.0.1 30000
+2026-12-10T00:43:02.6752340Z 121524:X 10 Dec 2026 00:40:01.154 * +slave-reconf-sent slave 127.0.0.1:30002 127.0.0.1 30002 @ mymaster 127.0.0.1 30000
+2026-12-10T00:43:02.6752717Z 121524:X 10 Dec 2026 00:40:01.154 * +slave-reconf-sent slave 127.0.0.1:30003 127.0.0.1 30003 @ mymaster 127.0.0.1 30000
+2026-12-10T00:43:02.6753267Z 121524:X 10 Dec 2026 00:40:01.428 . Rewritten config file (/__w/valkey/valkey/tests/sentinel/tmp/sentinel_0/sentinel.conf) successfully
+2026-12-10T00:43:02.6753792Z 121524:X 10 Dec 2026 00:40:01.428 * Sentinel new configuration saved on disk
+2026-12-10T00:43:02.6754026Z 121524:X 10 Dec 2026 00:40:01.428 * Sentinel new configuration saved on disk
+2026-12-10T00:43:02.6754255Z 121524:X 10 Dec 2026 00:40:01.429 * Sentinel new configuration saved on disk
+2026-12-10T00:43:02.6754448Z WARNING: Aborting the test.
+2026-12-10T00:43:02.6754689Z >>>>>>>> Problems starting sentinel #0: ping timeout, maybe server start failed, check sentinel_0/log.txt
+2026-12-10T00:43:02.6755091Z Cleaning up...
+2026-12-10T00:43:02.6755232Z killing stale instance 121027
+2026-12-10T00:43:03.7932274Z Waiting for process 121027 to exit...
+2026-12-10T00:43:04.9111983Z Waiting for process 121027 to exit...
+2026-12-10T00:43:06.0311035Z Waiting for process 121027 to exit...
+2026-12-10T00:43:07.1499756Z Waiting for process 121027 to exit...
+2026-12-10T00:43:07.8993347Z killing stale instance 121045
+2026-12-10T00:43:07.9348423Z killing stale instance 121054
+2026-12-10T00:43:08.0049252Z killing stale instance 121063
+2026-12-10T00:43:08.0628647Z killing stale instance 122315
+2026-12-10T00:43:08.1654269Z killing stale instance 122421
+2026-12-10T00:43:08.1672310Z killing stale instance 122456
+2026-12-10T00:43:08.1690104Z killing stale instance 122836
+2026-12-10T00:43:08.1707846Z killing stale instance 123023
+2026-12-10T00:43:09.2803918Z Waiting for process 123023 to exit...
+2026-12-10T00:43:10.3998652Z Waiting for process 123023 to exit...
+2026-12-10T00:43:11.5232444Z Waiting for process 123023 to exit...
+2026-12-10T00:43:12.6448044Z Waiting for process 123023 to exit...
+2026-12-10T00:43:13.7644744Z Waiting for process 123023 to exit...
+2026-12-10T00:43:14.8822063Z Waiting for process 123023 to exit...
+2026-12-10T00:43:16.0002657Z Waiting for process 123023 to exit...
+2026-12-10T00:43:17.1193892Z Waiting for process 123023 to exit...
+2026-12-10T00:43:18.0030294Z killing stale instance 123172
+2026-12-10T00:43:18.1058176Z killing stale instance 123245
+2026-12-10T00:43:19.2142060Z Waiting for process 123245 to exit...
+2026-12-10T00:43:20.3320779Z Waiting for process 123245 to exit...
+2026-12-10T00:43:21.4513829Z Waiting for process 123245 to exit...
+2026-12-10T00:43:22.5690369Z Waiting for process 123245 to exit...
+2026-12-10T00:43:23.6876831Z Waiting for process 123245 to exit...
+2026-12-10T00:43:24.8049766Z Waiting for process 123245 to exit...
+2026-12-10T00:43:25.9223951Z Waiting for process 123245 to exit...
+2026-12-10T00:43:27.0409174Z Waiting for process 123245 to exit...
+2026-12-10T00:43:28.1142749Z killing stale instance 123255
+2026-12-10T00:43:29.2227451Z Waiting for process 123255 to exit...
+2026-12-10T00:43:30.3420161Z Waiting for process 123255 to exit...
+2026-12-10T00:43:31.4620502Z Waiting for process 123255 to exit...
+2026-12-10T00:43:32.5796560Z Waiting for process 123255 to exit...
+2026-12-10T00:43:33.7108631Z Waiting for process 123255 to exit...
+2026-12-10T00:43:34.8316944Z Waiting for process 123255 to exit...
+2026-12-10T00:43:35.9522986Z Waiting for process 123255 to exit...
+2026-12-10T00:43:37.0800302Z Waiting for process 123255 to exit...
+2026-12-10T00:43:38.0123063Z killing stale instance 124214
+2026-12-10T00:43:39.1228634Z Waiting for process 124214 to exit...
+2026-12-10T00:43:40.2515267Z Waiting for process 124214 to exit...
+2026-12-10T00:43:41.3904280Z Waiting for process 124214 to exit...
+2026-12-10T00:43:42.5141563Z Waiting for process 124214 to exit...
+2026-12-10T00:43:43.6438595Z Waiting for process 124214 to exit...
+2026-12-10T00:43:44.7648716Z Waiting for process 124214 to exit...
+2026-12-10T00:43:45.8847568Z Waiting for process 124214 to exit...
+2026-12-10T00:43:47.0115258Z Waiting for process 124214 to exit...
+2026-12-10T00:43:48.0622049Z ##[error]Process completed with exit code 1.
+2026-12-10T00:43:48.0704064Z Prepare all required actions
+2026-12-10T00:43:48.0704393Z Getting action download info
+2026-12-10T00:43:48.4022630Z Download action repository 'actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f' (SHA:b7c566a772e6b6bfb58ed0dc250532a479d7789f)

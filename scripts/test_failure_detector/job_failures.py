@@ -15,12 +15,17 @@ assertion there does not explain a Valgrind report or a timeout in the same
 job.
 
 One cause is one job-level failure, however many jobs and steps it fails:
-failures are the same when they print the same cause. A failed job that
-printed no cause at all (a unit test, a build break, a crash, a package
-mirror) is not filed: nothing identifies what failed, and grouping such jobs
-by step or job would merge unrelated causes or file an issue per job. Those
-jobs are reported to the caller (``unexplained``) instead. One in a setup step
-(installing packages, checking out, uploading results) is not reported at all.
+failures are the same when they print the same cause. The exception is a
+failure whose output does not identify it (a build break, a crash, a runner
+shutdown, a log format nobody has taught this module): the job and its failed
+step do, so the same broken job is one issue however its log changes from
+night to night. An issue filed for want of a cause carries an excerpt of what
+the failed step printed.
+
+Such a job is not filed when what failed is outside the repository: a setup
+step (installing packages, checking out, uploading results), or a download
+inside any other step. A failed download is reported to the caller
+(``unexplained``) instead; a setup step is not reported at all.
 """
 
 from __future__ import annotations
@@ -91,10 +96,41 @@ _REPLY_SCHEMA_LINES = 20
 _LEAK_CHECK_RE = re.compile(r"^Check for memory leaks\b")
 # Steps that prepare the runner rather than build or test the repository.
 _SETUP_STEP_RE = re.compile(
-    r"^(?:set up job|initialize containers|complete job|stop containers|run actions/|post )"
+    r"^(?:set up job|initialize containers|complete job|stop containers|run [\w.-]+/[\w./-]+@|post )"
     r"|\b(?:install|checkout|cache|upload|prep|testprep|libbacktrace)\b",
     re.IGNORECASE,
 )
+# A package manager, git or docker failing to download. Steps that build or test
+# can do that too: Daily's s390x, FreeBSD, 32-bit Alpine and Redis OSS steps
+# install packages themselves. Only the tools' own wording counts, since the
+# tests print network errors as well.
+_DOWNLOAD_ERROR_RE = re.compile(
+    r"^(?:[EW]: Failed to fetch\b|E: Unable to fetch some archives\b"  # apt
+    r"|(?:ERROR|WARNING): (?:[a-z ]+ )?https?://"  # apk, its index
+    r"|ERROR: \S+: (?:temporary error \(|network error \(|DNS lookup error|DNS: )"  # apk, a package
+    r"|Error updating repositories!"  # FreeBSD pkg
+    r"|fatal: (?:unable to access 'https?://|early EOF|fetch-pack: )|error: RPC failed; curl "  # git
+    r"|docker: Error response from daemon: (?:Get|Head) \"https?://)"
+)
+# apt and apk then name the packages they lack, which is not another failure.
+_PACKAGE_ERROR_RE = re.compile(r"^(?:E|ERROR): ")
+_STEP_START_RE = re.compile(r"^(?:##\[group\]Run |Post job cleanup\.)")
+# How the runner says a step failed. A step that passed can hold other error
+# annotations: actions/checkout turns git's errors into them, then retries.
+_STEP_FAILED_RE = re.compile(
+    r"^##\[error\](?:Process completed with exit code |The (?:process|runner|operation|action|job)\b)"
+)
+_ERROR_LINE_RE = re.compile(
+    r"^(?!##\[|\[ok\]).*\b(?:error|fail(?:ed|ure)?|fatal|abort(?:ed|ing)?|panic|problems?|exception|timeout"
+    r"|timed out|segmentation fault|core dumped|killed|terminated|assert(?:ion)?)\b",
+    re.IGNORECASE,
+)
+# An issue shows the lines up to the last that looks like an error, then the
+# step's last lines: cleanup can fill the tail (runtest-sentinel waits on every
+# instance it kills), and a crash can follow the last error by a long way.
+_EXCERPT_ERROR_LINES = 15
+_EXCERPT_TAIL_LINES = 5
+_EXCERPT_LINE_CHARS = 300
 
 
 @dataclass
@@ -110,13 +146,20 @@ class JobFailure:
     step: str = ""
     summary: tuple[str, ...] = ()
     jobs: list[JobReference] = field(default_factory=list)
+    # What the failed step printed, set only when that names no cause. It
+    # holds pids and timestamps, so it is not part of the identity.
+    excerpt: tuple[str, ...] = ()
 
     def identity(self) -> tuple[tuple[str, ...], tuple[str, ...]]:
         """The (namespace, shapes) that make two failures the same one: their cause.
 
         Neither the job nor the step is part of it, so one cause failing in
-        several jobs, under differently named steps, is one failure.
+        several jobs, under differently named steps, is one failure. Without
+        a cause the job and step are the identity. They go in the namespace,
+        which is not normalized, so steps for Redis OSS 6.2 and 7.0 differ.
         """
+        if self.excerpt:
+            return ("job", self.job, self.step), ()
         return ("cause",), self.summary
 
 
@@ -155,7 +198,8 @@ def find_unrecorded_failures(
     is left out: nothing is known about how it failed, so filing it would
     make an issue of the download error. Its name is appended to ``unread``,
     so the caller can report the inspection as incomplete. A failed job that
-    printed no cause is appended to ``unexplained`` as ``<job> (<step>)``.
+    printed no cause but a failed download is appended to ``unexplained`` as
+    ``<job> (<step>)``.
 
     ``jobs`` is one exact-attempt snapshot from
     :func:`scripts.common.workflow_jobs.jobs_for_run_attempt`, so every view of
@@ -176,7 +220,8 @@ def find_unrecorded_failures(
         if job_is_ignored(name, patterns):
             continue
         url = str(getattr(job, "html_url", "") or "")
-        summary, log_expired = _failure_summary(artifact_client, repo_full_name, job)
+        step_lines: list[str] = []
+        summary, log_expired = _failure_summary(artifact_client, repo_full_name, job, step_lines)
         if summary is None:
             if log_expired and expired is not None:
                 expired.append(name)
@@ -201,16 +246,21 @@ def find_unrecorded_failures(
             # Every line named a test, or the artifact explains the failure.
             continue
         step = _failed_step(job)
+        excerpt: tuple[str, ...] = ()
         if not causes:
             if _SETUP_STEP_RE.search(step):
                 logger.info("Not reporting %s: it failed in setup step %r without a summary", name, step)
-            elif unexplained is not None:
-                unexplained.append(f"{name} ({step or 'no failed step'})")
-            continue
+                continue
+            excerpt = _excerpt(step_lines)
+            if _failed_on_download(excerpt):
+                if unexplained is not None:
+                    unexplained.append(f"{name} ({step or 'no failed step'})")
+                continue
+            causes[f"[err]: {name} failed in step {step}" if step else f"[err]: {name} failed"] = None
         # One failure per cause: a job that printed two causes is in two
         # issues, so each cause keeps its issue when it later fails alone.
         for cause in causes:
-            found = JobFailure(job=name, url=url, step=step, summary=(cause,))
+            found = JobFailure(job=name, url=url, step=step, summary=(cause,), excerpt=excerpt)
             namespace, shapes = found.identity()
             same = job_failures.setdefault(compute_fingerprint(namespace=namespace, shapes=shapes), found)
             if not any(ref.job == name for ref in same.jobs):
@@ -239,8 +289,12 @@ def _failure_summary(
     artifact_client: ArtifactClient,
     repo_full_name: str,
     job: Any,
+    step_lines: list[str],
 ) -> tuple[list[_LogFinding] | None, bool]:
-    """The job-log summary and whether an unavailable log has expired."""
+    """The job-log summary and whether an unavailable log has expired.
+
+    The failed step's output is appended to ``step_lines``.
+    """
     try:
         log = artifact_client.download_job_log(repo_full_name, int(job.id))
     except Exception as exc:  # noqa: BLE001 - reported to the caller as an unread log
@@ -251,6 +305,7 @@ def _failure_summary(
         logger.warning("The log of job %s is gone (expired)", getattr(job, "id", "?"))
         return None, True
     plain = [strip_log_prefix(raw) for raw in log.splitlines()]
+    step_lines.extend(_failed_step_lines(plain))
     lines: list[_LogFinding] = []
     for index, line in enumerate(plain):
         if match := _SUMMARY_RE.match(line):
@@ -282,6 +337,37 @@ def _failure_summary(
                 ),
             ))
     return lines, False
+
+
+def _failed_step_lines(plain: list[str]) -> list[str]:
+    """The output of the first step the runner says failed, or the whole log when it names none."""
+    error = next((i for i, line in enumerate(plain) if _STEP_FAILED_RE.match(line)), len(plain) - 1)
+    end = next((i for i in range(error, len(plain)) if _STEP_START_RE.match(plain[i])), len(plain))
+    while end - 1 > error and not plain[end - 1].startswith("##[error]"):
+        end -= 1
+    start = next((i for i in range(error, -1, -1) if _STEP_START_RE.match(plain[i])), 0)
+    # Past the group that echoes the step's own command.
+    start = next((i for i in range(start, error) if plain[i] == "##[endgroup]"), start)
+    return plain[start:end]
+
+
+def _excerpt(step_lines: list[str]) -> tuple[str, ...]:
+    """The lines a step printed up to its last error, and its last lines. Never empty."""
+    lines = [line for line in step_lines if line and (line.startswith("##[error]") or not line.startswith("##["))]
+    tail = max(0, len(lines) - _EXCERPT_TAIL_LINES)
+    end = next((i + 1 for i in range(len(lines) - 1, -1, -1) if _ERROR_LINE_RE.search(lines[i])), len(lines))
+    shown = lines[max(0, min(end, tail) - _EXCERPT_ERROR_LINES):min(end, tail)]
+    if end < tail:
+        shown.append("...")
+    return tuple(line[:_EXCERPT_LINE_CHARS] for line in shown + lines[tail:]) or ("(no output)",)
+
+
+def _failed_on_download(excerpt: tuple[str, ...]) -> bool:
+    """Whether a failed download is the last error a step printed: a step can retry one and fail later."""
+    last = next((i for i in range(len(excerpt) - 1, -1, -1) if _DOWNLOAD_ERROR_RE.match(excerpt[i])), None)
+    return last is not None and not any(
+        _ERROR_LINE_RE.search(line) and not _PACKAGE_ERROR_RE.match(line) for line in excerpt[last + 1:]
+    )
 
 
 def _gtest_cause(test: str, before: list[str]) -> str:

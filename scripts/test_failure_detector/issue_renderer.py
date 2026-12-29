@@ -439,6 +439,18 @@ def parse_job_marker(body: str) -> str:
     return unquote(match.group("job")) if match else ""
 
 
+def _excerpt_section(failure: JobFailure) -> list[str]:
+    """What the failed step printed, for a failure that printed no cause.
+
+    It is raw log text, so it must not close the fence or look like one of the
+    issue's hidden markers.
+    """
+    if not failure.excerpt:
+        return []
+    lines = [line.replace("```", "'''").replace("<!--", "<! --") for line in failure.excerpt]
+    return ["**Output of the failed step**", "", "```", *lines, "```", ""]
+
+
 def render_job_issue(failure: JobFailure, marker: str, occurrences: int) -> IssueContent:
     """The issue for a job-level failure, as the shared publisher's ``render`` callback takes it."""
     summary = "\n".join(failure.summary) or "No failure summary was printed; see the job log."
@@ -464,6 +476,7 @@ def render_job_issue(failure: JobFailure, marker: str, occurrences: int) -> Issu
         summary,
         "```",
         "",
+        *_excerpt_section(failure),
         "---",
         "*Auto-created by Test Failure Detector*",
     ])
@@ -471,6 +484,8 @@ def render_job_issue(failure: JobFailure, marker: str, occurrences: int) -> Issu
     comment = f"Failed again on {today}: " + ", ".join(f"[`{ref.job}`]({ref.url})" for ref in jobs) + "."
     if failure.summary:
         comment += "\n\n```\n" + "\n".join(failure.summary) + "\n```"
+    if failure.excerpt:
+        comment += "\n\n" + "\n".join(_excerpt_section(failure)).rstrip()
     return IssueContent(
         title=job_title_for(failure), body=body, comment=comment, labels=(LABEL_NAME,),
     )

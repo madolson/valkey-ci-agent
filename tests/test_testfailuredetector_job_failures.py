@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -112,14 +113,146 @@ def test_an_expired_job_log_is_distinguished_from_a_transient_read_failure():
     assert (tests, jobs, unread, expired) == ([], [], [], ["test-freebsd"])
 
 
-def test_a_failure_that_printed_no_cause_is_reported_not_filed():
+def _daily_log(name):
+    return (Path(__file__).parent / "fixtures" / "test_failure_detector" / name).read_text()
+
+
+def _find_one_step(name, step, log):
+    """The job failures and unexplained jobs of a run whose only failed job is ``name``."""
     unexplained = []
     client = MagicMock()
-    client.download_job_log.return_value = "error: implicit declaration\n"
-    tests, jobs = find_unrecorded_failures(
-        client, "valkey-io/valkey", {}, jobs=[_job(1, "test-freebsd", step="make")], unexplained=unexplained,
+    client.download_job_log.return_value = log
+    tests, found = find_unrecorded_failures(
+        client, "valkey-io/valkey", {}, jobs=[_job(1, name, step=step)], unexplained=unexplained,
     )
-    assert (tests, jobs, unexplained) == ([], [], ["test-freebsd (make)"])
+    assert tests == []
+    return found, unexplained
+
+
+def test_a_sentinel_that_does_not_start_is_filed_with_its_error():
+    """Daily run 48437611530: runtest-sentinel gave up without a summary, then printed 60 lines of cleanup."""
+    (failure,), unexplained = _find_one_step(
+        "test-alpine-jemalloc", "sentinel tests", _daily_log("sentinel-start-48437611530.txt"))
+
+    assert unexplained == []
+    assert failure.summary == ("[err]: test-alpine-jemalloc failed in step sentinel tests",)
+    error = ">>>>>>>> Problems starting sentinel #0: ping timeout, maybe server start failed, check sentinel_0/log.txt"
+    assert len(failure.excerpt) == 21
+    assert failure.excerpt[14:16] == (error, "...")
+    assert failure.excerpt[-1] == "##[error]Process completed with exit code 1."
+    content = issue_renderer.render_job_issue(failure, "<!-- marker -->", 1)
+    assert content.title == "[JOB-FAILURE] test-alpine-jemalloc failed in step sentinel tests in Daily"
+    assert error in content.body and error in content.comment
+
+
+def test_a_runner_shut_down_while_testing_is_filed():
+    """Daily run 50189757748: the unit tests were killed with the runner, so no test failed."""
+    (failure,), unexplained = _find_one_step(
+        "test-sanitizer-undefined-large-memory (clang)", "unittest",
+        _daily_log("sanitizer-large-memory-50189757748.txt"))
+
+    assert unexplained == []
+    assert (failure.job, failure.step) == ("test-sanitizer-undefined-large-memory (clang)", "unittest")
+
+
+def test_a_package_mirror_outage_inside_a_test_step_is_reported_not_filed():
+    """Daily run 49938520767: s390x installs its packages inside its build and test step."""
+    step = "Build and test on s390x (big endian)"
+    found, unexplained = _find_one_step("test-s390x", step, _daily_log("s390x-apt-mirror-49938520767.txt"))
+    assert (found, unexplained) == ([], [f"test-s390x ({step})"])
+
+
+@pytest.mark.parametrize("error", [
+    "W: Failed to fetch http://ports.ubuntu.com/dists/noble/InRelease  Could not resolve 'ports.ubuntu.com'\n"
+    "E: Unable to locate package build-essential",
+    "ERROR: bash-5.2.37-r0: temporary error (try again later)",
+    "WARNING: fetching https://dl-cdn.alpinelinux.org/alpine/v3.22/main: DNS: transient error (try again later)\n"
+    "ERROR: unable to select packages:\n  bash (no such package):",
+    "WARNING: updating and opening https://dl-cdn.alpinelinux.org/alpine/v3.22/main: TLS: handshake failed",
+    "error: RPC failed; curl 56 GnuTLS recv error (-9)\nfatal: early EOF",
+    'docker: Error response from daemon: Get "https://registry-1.docker.io/v2/": context deadline exceeded',
+    "fatal: unable to access 'https://github.com/ianlancetaylor/libbacktrace.git/': Could not resolve host: github.com",
+])
+def test_a_failed_download_is_reported_not_filed(error):
+    found, unexplained = _find_one_step("test-ubuntu-32bit", "Run 32-bit Alpine tests", f"##[group]Run x\n{error}\n")
+    assert (found, unexplained) == ([], ["test-ubuntu-32bit (Run 32-bit Alpine tests)"])
+
+
+@pytest.mark.parametrize("between", [0, 30])
+def test_a_download_that_recovered_does_not_hide_the_failure_after_it(between):
+    log = (
+        "##[group]Run ./build-and-test\n##[endgroup]\n"
+        "WARNING: fetching https://mirror/community: temporary error (try again later)\n"
+        + "CC server.o\n" * between + "server.c:1:1: error: unknown type name\n"
+        "##[error]Process completed with exit code 2.\n"
+    )
+    (failure,), unexplained = _find_one_step("test-ubuntu-32bit", "Run 32-bit Alpine tests", log)
+    assert unexplained == []
+    assert "server.c:1:1: error: unknown type name" in failure.excerpt
+
+
+def test_a_checkout_that_recovered_is_not_the_failed_step():
+    """actions/checkout annotates git's errors and retries, so the job's first annotation can be in a step that passed."""
+    checkout = (
+        "##[group]Run actions/checkout@de0f\n##[endgroup]\n"
+        "##[error]fatal: unable to access 'https://github.com/valkey-io/valkey/': error: 503\n"
+        "Waiting 11 seconds before trying again\n"
+    )
+    build = "##[group]Run make\n##[endgroup]\nserver.c:1:1: error: boom\n##[error]Process completed with exit code 2.\n"
+    (failure,), _ = _find_one_step("test-freebsd", "make", checkout + build)
+    assert failure.excerpt == ("server.c:1:1: error: boom", "##[error]Process completed with exit code 2.")
+
+
+def test_a_crash_long_after_the_last_error_is_shown():
+    log = (
+        "##[group]Run ./runtest\n##[endgroup]\nwarning: a fatal looking line\n" + "[ok]: EVAL - Lua error reply (4 ms)\n" * 300
+        + "[ok]: last test\nBus fault\n##[error]Process completed with exit code 135.\n"
+    )
+    (failure,), _ = _find_one_step("test-ubuntu-jemalloc", "test", log)
+    assert failure.excerpt[:2] == ("warning: a fatal looking line", "...")
+    assert failure.excerpt[-2:] == ("Bus fault", "##[error]Process completed with exit code 135.")
+
+
+def test_an_issue_shows_only_what_the_failed_step_printed():
+    log = (
+        "##[group]Run make error-report\nmake error-report\n##[endgroup]\n"
+        "##[group]compile\n" + "x" * 400 + "\n##[endgroup]\nserver.c:1: error: boom\n"
+        "##[error]Process completed with exit code 2.\n"
+        "Prepare all required actions\nError: no files to upload\n"
+    )
+    (failure,), _ = _find_one_step("test-freebsd", "make", log)
+    assert failure.excerpt == (
+        "x" * 300, "server.c:1: error: boom", "##[error]Process completed with exit code 2.")
+
+
+def test_an_excerpt_cannot_close_its_fence_or_forge_a_marker():
+    marker = "<!-- valkey-ci-agent:test-failure:last-key:999 -->"
+    (failure,), _ = _find_one_step("test-freebsd", "test", f"```\n{marker}\n")
+    content = issue_renderer.render_job_issue(failure, "<!-- marker -->", 1)
+    for text in (content.body, content.comment):
+        assert text.count("```") == 4
+        assert marker not in text
+
+
+@pytest.mark.parametrize("log, excerpt", [
+    ("##[group]Run ./runtest\n##[endgroup]\n##[error]Process completed with exit code 1.\n",
+     "##[error]Process completed with exit code 1."),
+    ("##[group]Run ./runtest\n##[endgroup]\n", "(no output)"),
+])
+def test_a_step_that_printed_nothing_is_filed_by_its_job_and_step(log, excerpt):
+    (failure,), _ = _find_one_step("test-freebsd", "test", log)
+    assert failure.excerpt == (excerpt,)
+
+
+def test_a_failure_without_a_cause_is_identified_by_its_job_and_step():
+    """Its output changes nightly, and a version in the step's name is not a volatile number."""
+    def fingerprint(version, output):
+        step = f"backward compatibility tests with OSS Redis {version}"
+        (failure,), _ = _find_one_step("test-ubuntu-jemalloc", step, output)
+        return issue_renderer.job_fingerprint_for(failure)
+
+    assert fingerprint("6.2", "server died (pid 1)\n") == fingerprint("6.2", "Segmentation fault\n")
+    assert fingerprint("6.2", "server died\n") != fingerprint("7.0", "server died\n")
 
 
 def test_successful_and_ignored_jobs_are_skipped():
@@ -427,21 +560,18 @@ def test_a_sanitizer_report_is_identified_by_its_error_not_the_server_log():
     )
 
 
-def test_a_unit_test_job_that_names_no_failed_test_is_reported_not_filed():
-    """With no ``[  FAILED  ] Suite.Test (N ms)`` line (the binary crashed, or would
-    not build), nothing names the cause well enough to file it."""
-    unexplained = []
-    client = MagicMock()
-    client.download_job_log.return_value = "make[1]: *** [Makefile:12: test-unit] Segmentation fault\n"
-    _tests, jobs = find_unrecorded_failures(
-        client, "valkey-io/valkey", {}, jobs=[_job(1, "test-ubuntu-jemalloc", step="unittest")],
-        unexplained=unexplained,
-    )
-    assert jobs == [] and unexplained == ["test-ubuntu-jemalloc (unittest)"]
+def test_a_unit_test_job_that_names_no_failed_test_is_filed_by_its_job_and_step():
+    """With no ``[  FAILED  ] Suite.Test (N ms)`` line the binary crashed, or would not build."""
+    crash = "make[1]: *** [Makefile:12: test-unit] Segmentation fault"
+    (failure,), unexplained = _find_one_step("test-ubuntu-jemalloc", "unittest", crash + "\n")
+    assert unexplained == []
+    assert failure.summary == ("[err]: test-ubuntu-jemalloc failed in step unittest",)
+    assert failure.excerpt == (crash,)
 
 
 @pytest.mark.parametrize("step", ["Install EPEL", "Set up job", "Run actions/checkout@de0f", "Upload test failures",
-                                  "Initialize containers", "testprep", "Build libbacktrace"])
+                                  "Initialize containers", "testprep", "Build libbacktrace",
+                                  "Run maxim-lobanov/setup-xcode@6060"])
 def test_a_setup_step_failure_without_a_summary_is_not_reported(step):
     """A mirror or runner outage is not the repository's failure."""
     _tests, failures = _find([_job(1, "test-almalinux9-tls-module-no-tls", step=step)],
