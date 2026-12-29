@@ -40,8 +40,11 @@ and at any `[exception]:` line.
   error and the frames under it. One cause gets one issue, however many jobs
   it broke.
 - A job that failed without saying why, such as a broken build, a crash, or a
-  package mirror being down, isn't filed, because there is nothing to tell one
-  such failure from another. The run summary lists it instead.
+  log the detector doesn't understand, gets an issue named after the job and its
+  failed step, such as `[JOB-FAILURE] <job> failed in step <step> in Daily`, with
+  an excerpt of what it printed. The same broken job keeps updating one issue.
+- If such a job failed because apt, apk, pkg, git, or docker couldn't
+  download something, it isn't filed. The run summary lists it instead.
 
 Jobs that only report on other jobs are skipped, using the
 `ci_followup_ignored_jobs` list in [`repos.yml`](registry.md), and so are

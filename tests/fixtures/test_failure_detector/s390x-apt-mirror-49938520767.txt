@@ -1,0 +1,64 @@
+2026-12-17T00:10:21.6649647Z   Could not resolve 'ports.ubuntu.com' [IP: 91.189.91.104 80]
+2026-12-17T00:10:21.6649960Z 
+2026-12-17T00:10:21.6654295Z 94% [Working]
+2026-12-17T00:10:21.6654552Z              
+2026-12-17T00:10:21.6655077Z Err:115 http://ports.ubuntu.com/ubuntu-ports resolute-updates/main s390x libsasl2-modules s390x 2.1.28+dfsg1-9ubuntu3.1
+2026-12-17T00:10:21.6655812Z   Could not resolve 'ports.ubuntu.com' [IP: 91.189.91.104 80]
+2026-12-17T00:10:21.6656009Z 
+2026-12-17T00:10:21.6658225Z 94% [Working]
+2026-12-17T00:10:21.6658625Z              
+2026-12-17T00:10:21.6659121Z Fetched 96.3 MB in 28s (3411 kB/s)
+2026-12-17T00:10:21.6781630Z E: Failed to fetch http://ports.ubuntu.com/ubuntu-ports/pool/main/g/gnupg2/gpgsm_2.4.8-4ubuntu3.2_s390x.deb  Could not resolve 'ports.ubuntu.com' [IP: 91.189.91.104 80]
+2026-12-17T00:10:21.6784179Z E: Failed to fetch http://ports.ubuntu.com/ubuntu-ports/pool/main/g/gnupg2/gnupg_2.4.8-4ubuntu3.2_all.deb  Could not resolve 'ports.ubuntu.com' [IP: 91.189.91.104 80]
+2026-12-17T00:10:21.6785594Z E: Failed to fetch http://ports.ubuntu.com/ubuntu-ports/pool/main/g/gnupg2/gnupg-l10n_2.4.8-4ubuntu3.2_all.deb  Could not resolve 'ports.ubuntu.com' [IP: 91.189.91.104 80]
+2026-12-17T00:10:21.6786474Z E: Failed to fetch http://ports.ubuntu.com/ubuntu-ports/pool/main/g/gnupg2/gnupg-utils_2.4.8-4ubuntu3.2_s390x.deb  Could not resolve 'ports.ubuntu.com' [IP: 91.189.91.104 80]
+2026-12-17T00:10:21.6787343Z E: Failed to fetch http://ports.ubuntu.com/ubuntu-ports/pool/universe/g/googletest/googletest_1.17.0-1build1_all.deb  Could not resolve 'ports.ubuntu.com' [IP: 91.189.91.104 80]
+2026-12-17T00:10:21.6788202Z E: Failed to fetch http://ports.ubuntu.com/ubuntu-ports/pool/main/g/gnupg2/gpg-wks-client_2.4.8-4ubuntu3.2_s390x.deb  Could not resolve 'ports.ubuntu.com' [IP: 91.189.91.104 80]
+2026-12-17T00:10:21.6789135Z E: Failed to fetch http://ports.ubuntu.com/ubuntu-ports/pool/main/liba/libalgorithm-diff-perl/libalgorithm-diff-perl_1.201-1_all.deb  Could not resolve 'ports.ubuntu.com' [IP: 91.189.91.104 80]
+2026-12-17T00:10:21.6790132Z E: Failed to fetch http://ports.ubuntu.com/ubuntu-ports/pool/main/liba/libalgorithm-diff-xs-perl/libalgorithm-diff-xs-perl_0.04-9_s390x.deb  Could not resolve 'ports.ubuntu.com' [IP: 91.189.91.104 80]
+2026-12-17T00:10:21.6791131Z E: Failed to fetch http://ports.ubuntu.com/ubuntu-ports/pool/main/liba/libalgorithm-merge-perl/libalgorithm-merge-perl_0.08-5_all.deb  Could not resolve 'ports.ubuntu.com' [IP: 91.189.91.104 80]
+2026-12-17T00:10:21.6792107Z E: Failed to fetch http://ports.ubuntu.com/ubuntu-ports/pool/main/libf/libfile-fcntllock-perl/libfile-fcntllock-perl_0.22-4ubuntu6_s390x.deb  Could not resolve 'ports.ubuntu.com' [IP: 91.189.91.104 80]
+2026-12-17T00:10:21.6793274Z E: Failed to fetch http://ports.ubuntu.com/ubuntu-ports/pool/universe/g/googletest/libgtest-dev_1.17.0-1build1_s390x.deb  Could not resolve 'ports.ubuntu.com' [IP: 91.189.91.104 80]
+2026-12-17T00:10:21.6794150Z E: Failed to fetch http://ports.ubuntu.com/ubuntu-ports/pool/universe/g/googletest/libgmock-dev_1.17.0-1build1_s390x.deb  Could not resolve 'ports.ubuntu.com' [IP: 91.189.91.104 80]
+2026-12-17T00:10:21.6794997Z E: Failed to fetch http://ports.ubuntu.com/ubuntu-ports/pool/main/p/pkgconf/libpkgconf7_2.5.1-4_s390x.deb  Could not resolve 'ports.ubuntu.com' [IP: 91.189.91.104 80]
+2026-12-17T00:10:21.6795905Z E: Failed to fetch http://ports.ubuntu.com/ubuntu-ports/pool/main/c/cyrus-sasl2/libsasl2-modules_2.1.28%2bdfsg1-9ubuntu3.1_s390x.deb  Could not resolve 'ports.ubuntu.com' [IP: 91.189.91.104 80]
+2026-12-17T00:10:21.6796778Z E: Failed to fetch http://ports.ubuntu.com/ubuntu-ports/pool/main/m/manpages/manpages-dev_6.17-1_all.deb  Could not resolve 'ports.ubuntu.com' [IP: 91.189.91.104 80]
+2026-12-17T00:10:21.6797560Z E: Failed to fetch http://ports.ubuntu.com/ubuntu-ports/pool/main/p/pkgconf/pkgconf-bin_2.5.1-4_s390x.deb  Could not resolve 'ports.ubuntu.com' [IP: 91.189.91.104 80]
+2026-12-17T00:10:21.6798545Z E: Failed to fetch http://ports.ubuntu.com/ubuntu-ports/pool/main/p/pkgconf/pkgconf_2.5.1-4_s390x.deb  Could not resolve 'ports.ubuntu.com' [IP: 91.189.91.104 80]
+2026-12-17T00:10:21.6799303Z E: Failed to fetch http://ports.ubuntu.com/ubuntu-ports/pool/main/p/pkgconf/pkg-config_2.5.1-4_s390x.deb  Could not resolve 'ports.ubuntu.com' [IP: 91.189.91.104 80]
+2026-12-17T00:10:21.6799926Z E: Unable to fetch some archives, maybe run apt update or try with --fix-missing?
+2026-12-17T00:10:21.8200920Z ##[error]The process '/home/runner/work/_actions/uraimo/run-on-arch-action/d94c13912ea685de38fccc1109385b83fd79427d/src/run-on-arch.sh' failed with exit code 100
+2026-12-17T00:10:21.8343954Z Post job cleanup.
+2026-12-17T00:10:21.9095261Z [command]/usr/bin/git version
+2026-12-17T00:10:21.9129059Z git version 2.56.1
+2026-12-17T00:10:21.9159647Z Temporarily overriding HOME='/home/runner/work/_temp/9e1e1c37-71d0-4b47-ad65-c332e3dc4115' before making global git config changes
+2026-12-17T00:10:21.9161034Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-17T00:10:21.9164182Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/valkey/valkey
+2026-12-17T00:10:21.9196727Z Removing SSH command configuration
+2026-12-17T00:10:21.9201951Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-17T00:10:21.9234263Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-17T00:10:21.9488898Z Removing HTTP extra header
+2026-12-17T00:10:21.9493504Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-17T00:10:21.9526437Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-17T00:10:21.9770334Z Removing includeIf entries pointing to credentials config files
+2026-12-17T00:10:21.9776452Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-17T00:10:21.9800282Z includeif.gitdir:/home/runner/work/valkey/valkey/.git.path
+2026-12-17T00:10:21.9800912Z includeif.gitdir:/home/runner/work/valkey/valkey/.git/worktrees/*.path
+2026-12-17T00:10:21.9801427Z includeif.gitdir:/github/workspace/.git.path
+2026-12-17T00:10:21.9801890Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+2026-12-17T00:10:21.9810259Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/valkey/valkey/.git.path
+2026-12-17T00:10:21.9832089Z /home/runner/work/_temp/git-credentials-25a36333-08c9-4d31-baa2-19a7b6580d87.config
+2026-12-17T00:10:21.9841861Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/valkey/valkey/.git.path /home/runner/work/_temp/git-credentials-25a36333-08c9-4d31-baa2-19a7b6580d87.config
+2026-12-17T00:10:21.9875750Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/valkey/valkey/.git/worktrees/*.path
+2026-12-17T00:10:21.9897670Z /home/runner/work/_temp/git-credentials-25a36333-08c9-4d31-baa2-19a7b6580d87.config
+2026-12-17T00:10:21.9907273Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/valkey/valkey/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-25a36333-08c9-4d31-baa2-19a7b6580d87.config
+2026-12-17T00:10:21.9937822Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+2026-12-17T00:10:21.9958608Z /github/runner_temp/git-credentials-25a36333-08c9-4d31-baa2-19a7b6580d87.config
+2026-12-17T00:10:21.9965838Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-25a36333-08c9-4d31-baa2-19a7b6580d87.config
+2026-12-17T00:10:21.9995706Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+2026-12-17T00:10:22.0015044Z /github/runner_temp/git-credentials-25a36333-08c9-4d31-baa2-19a7b6580d87.config
+2026-12-17T00:10:22.0021760Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-25a36333-08c9-4d31-baa2-19a7b6580d87.config
+2026-12-17T00:10:22.0052059Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-17T00:10:22.0295016Z Removing credentials config '/home/runner/work/_temp/git-credentials-25a36333-08c9-4d31-baa2-19a7b6580d87.config'
+2026-12-17T00:10:22.0457129Z Cleaning up orphan processes
+2026-12-17T00:10:22.0866028Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: uraimo/run-on-arch-action@d94c13912ea685de38fccc1109385b83fd79427d. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
